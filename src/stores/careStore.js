@@ -119,9 +119,9 @@ export const useCareStore = create((set, get) => ({
     }
   },
 
-  // =============================================
+ 
   // 2. DOCTOR DISCOVERY & SEARCH
-  // =============================================
+  
 
   fetchDoctors: async (specialtySlug = null, search = '') => {
     set({ isLoadingDoctors: true })
