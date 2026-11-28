@@ -134,7 +134,14 @@ export const useCareStore = create((set, get) => ({
 
       if (specialtySlug && specialtySlug !== 'all') {
         const spec = CARE_SPECIALTIES.find(s => s.slug === specialtySlug || (s.aliases && s.aliases.includes(specialtySlug)))
-        const slugs = spec?.aliases || [specialtySlug]
+        const baseSlugs = spec?.aliases || [specialtySlug]
+        const slugs = Array.from(new Set([
+          specialtySlug,
+          ...baseSlugs,
+          ...baseSlugs.map(s => s.toLowerCase()),
+          ...baseSlugs.map(s => s.replace(/-/g, '_')),
+          ...baseSlugs.map(s => s.replace(/_/g, '-'))
+        ]))
         if (slugs.length === 1) {
           query = query.eq('specialty_slug', slugs[0])
         } else {

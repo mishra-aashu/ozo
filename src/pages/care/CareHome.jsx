@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -26,6 +26,8 @@ import CareHeroSlider from '../../components/care/CareHeroSlider'
 
 export default function CareHome() {
   const navigate = useNavigate()
+  const doctorsSectionRef = useRef(null)
+  const specialtiesSectionRef = useRef(null)
   const [showAllSpecialties, setShowAllSpecialties] = useState(true)
   const { addressDetails, nearestCity } = useLocationStore()
   const activeCityName = addressDetails?.city || nearestCity?.name || 'Aurangabad'
@@ -45,6 +47,29 @@ export default function CareHome() {
     fetchThemeConfig()
     fetchDoctors()
   }, [])
+
+  // Currently selected specialty details
+  const currentSpecialty = CARE_SPECIALTIES.find(
+    (s) => s.slug === selectedSpecialty || (s.aliases && s.aliases.includes(selectedSpecialty))
+  )
+
+  const handleSpecialtySelect = (slug) => {
+    const nextSlug = selectedSpecialty === slug ? 'all' : slug
+    setSelectedSpecialty(nextSlug)
+
+    // Smooth scroll down to doctors section
+    setTimeout(() => {
+      if (doctorsSectionRef.current) {
+        const headerOffset = 80
+        const elementPosition = doctorsSectionRef.current.getBoundingClientRect().top
+        const offsetPosition = elementPosition + window.pageYOffset - headerOffset
+        window.scrollTo({
+          top: offsetPosition,
+          behavior: 'smooth'
+        })
+      }
+    }, 60)
+  }
 
   return (
     <div className="min-h-screen bg-gray-50/50 dark:bg-[#0c1015] text-left pb-28 md:pb-20 font-sans overflow-x-clip">
@@ -159,13 +184,16 @@ export default function CareHome() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-3 sm:gap-3.5">
+        <div 
+          ref={specialtiesSectionRef}
+          className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-3 sm:gap-3.5"
+        >
           {(showAllSpecialties ? CARE_SPECIALTIES : CARE_SPECIALTIES.slice(0, 8)).map((spec) => {
             const isSelected = selectedSpecialty === spec.slug
             return (
               <button
                 key={spec.slug}
-                onClick={() => setSelectedSpecialty(isSelected ? 'all' : spec.slug)}
+                onClick={() => handleSpecialtySelect(spec.slug)}
                 title={`${spec.title} - ${spec.subtitle || spec.description || ''}`}
                 className={`p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl border transition-all text-center flex flex-col items-center justify-center group active:scale-95 min-w-0 cursor-pointer ${
                   isSelected
@@ -193,23 +221,45 @@ export default function CareHome() {
 
 
       {/* 3. VERIFIED DOCTORS LIST & SEARCH */}
-      <section className="max-w-7xl mx-auto px-3 xs:px-4 sm:px-6 lg:px-8 py-3 sm:py-5 space-y-3 sm:space-y-4">
+      <section 
+        ref={doctorsSectionRef}
+        id="doctors-section"
+        className="max-w-7xl mx-auto px-3 xs:px-4 sm:px-6 lg:px-8 py-3 sm:py-5 space-y-3 sm:space-y-4 scroll-mt-24"
+      >
         
-        {/* Clean, Non-Cluttered Section Header */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <h2 className="text-lg xs:text-xl sm:text-2xl font-display font-black text-gray-900 dark:text-white tracking-tight truncate">
-              Doctors in {activeCityName}
+        {/* Dynamic Section Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <h2 className="text-lg xs:text-xl sm:text-2xl font-display font-black text-gray-900 dark:text-white tracking-tight">
+              {currentSpecialty ? `${currentSpecialty.title} Specialists` : 'Verified Doctors'}
             </h2>
-            <span className="text-[11px] sm:text-xs font-display font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
-              {doctors.length}
+            <span className="text-xs sm:text-sm font-sans text-gray-500 dark:text-gray-400">
+              in {activeCityName}
             </span>
+            <span className="text-[11px] sm:text-xs font-display font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+              {doctors.length} {doctors.length === 1 ? 'Doctor' : 'Doctors'}
+            </span>
+
+            {/* Active specialty badge with quick clear */}
+            {currentSpecialty && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                <SpecialtyIcon slug={currentSpecialty.slug} size={15} />
+                <span>{currentSpecialty.title}</span>
+                <button
+                  onClick={() => setSelectedSpecialty('all')}
+                  className="hover:text-rose-500 ml-0.5 transition-colors cursor-pointer"
+                  title="Remove specialty filter"
+                >
+                  <X size={12} />
+                </button>
+              </span>
+            )}
           </div>
 
           {(searchQuery || selectedSpecialty !== 'all') && (
             <button
               onClick={() => { setSelectedSpecialty('all'); setSearchQuery('') }}
-              className="text-xs font-display font-bold text-rose-500 hover:text-rose-600 px-2 py-1 rounded-lg transition-colors flex items-center gap-1 cursor-pointer shrink-0"
+              className="text-xs font-display font-bold text-rose-500 hover:text-rose-600 px-2 py-1 rounded-lg transition-colors flex items-center gap-1 cursor-pointer shrink-0 self-start sm:self-auto"
             >
               <X size={13} />
               <span>Clear Filter</span>
@@ -248,14 +298,32 @@ export default function CareHome() {
             <Stethoscope className="w-12 h-12 text-gray-300 dark:text-white/20 mx-auto mb-3" />
             {selectedSpecialty !== 'all' || searchQuery.trim() ? (
               <>
-                <h3 className="text-base font-display font-black text-gray-800 dark:text-gray-200">No Doctors Match Your Search</h3>
-                <p className="text-xs font-sans text-gray-400 mt-1 max-w-sm mx-auto">Try clearing search filters or choosing another specialty category.</p>
-                <button
-                  onClick={() => { setSelectedSpecialty('all'); setSearchQuery('') }}
-                  className="mt-4 px-5 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-display font-bold shadow-md hover:bg-emerald-500 transition-colors"
-                >
-                  Reset Filters
-                </button>
+                <h3 className="text-base font-display font-black text-gray-800 dark:text-gray-200">
+                  {currentSpecialty 
+                    ? `No ${currentSpecialty.title} Listed in ${activeCityName} Yet`
+                    : 'No Doctors Match Your Search'}
+                </h3>
+                <p className="text-xs font-sans text-gray-400 mt-1 max-w-sm mx-auto">
+                  {currentSpecialty 
+                    ? `Currently no doctor is registered under ${currentSpecialty.title}. You can browse all available doctors or explore other medical fields.`
+                    : 'Try clearing search filters or choosing another specialty category.'}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-3 mt-4">
+                  <button
+                    onClick={() => { setSelectedSpecialty('all'); setSearchQuery('') }}
+                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-display font-bold shadow-md transition-colors cursor-pointer"
+                  >
+                    View All Doctors
+                  </button>
+                  <button
+                    onClick={() => {
+                      specialtiesSectionRef.current?.scrollIntoView({ behavior: 'smooth' })
+                    }}
+                    className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-display font-bold transition-colors cursor-pointer"
+                  >
+                    Browse Other Specialties
+                  </button>
+                </div>
               </>
             ) : (
               <>
