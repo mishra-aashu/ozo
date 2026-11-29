@@ -194,6 +194,63 @@ export const useCareStore = create((set, get) => ({
     }
   },
 
+  // Doctor Reviews
+  fetchDoctorReviews: async (doctorId) => {
+    if (!doctorId) return []
+    try {
+      const { data, error } = await supabase
+        .from('care_doctor_reviews')
+        .select('*')
+        .eq('doctor_id', doctorId)
+        .order('created_at', { ascending: false })
+
+      if (error) throw error
+      return data || []
+    } catch (err) {
+      console.warn('[OzoCare] Error fetching doctor reviews:', err)
+      return []
+    }
+  },
+
+  submitDoctorReview: async (reviewPayload) => {
+    try {
+      const { data, error } = await supabase
+        .from('care_doctor_reviews')
+        .insert([reviewPayload])
+        .select()
+        .single()
+
+      if (error) throw error
+      return { success: true, data }
+    } catch (err) {
+      console.error('[OzoCare] Error submitting review:', err)
+      return { success: false, error: err.message || 'Failed to submit review' }
+    }
+  },
+
+  markReviewHelpful: async (reviewId) => {
+    if (!reviewId) return
+    try {
+      const { error } = await supabase.rpc('increment_review_helpful', { rev_id: reviewId })
+      if (error) {
+        // Fallback direct increment if RPC is not defined
+        const { data: current } = await supabase
+          .from('care_doctor_reviews')
+          .select('helpful_count')
+          .eq('id', reviewId)
+          .single()
+        if (current) {
+          await supabase
+            .from('care_doctor_reviews')
+            .update({ helpful_count: (current.helpful_count || 0) + 1 })
+            .eq('id', reviewId)
+        }
+      }
+    } catch (err) {
+      console.warn('[OzoCare] Error marking review helpful:', err)
+    }
+  },
+
   // =============================================
   // 3. APPOINTMENTS & PATIENT BOOKINGS
   // =============================================
